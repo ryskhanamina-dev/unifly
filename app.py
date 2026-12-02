@@ -1,5 +1,24 @@
 import pandas as pd
 import streamlit as st
+import time
+
+MODELS = ["gemini-3.8-flash", "gemini-3.5-flash"]
+
+
+def ask_gemini(client, prompt):
+    last_error = None
+    for model in MODELS:
+        for attempt in range(3):
+            try:
+                return client.models.generate_content(model=model, contents=prompt).text
+            except Exception as e:
+                last_error = e
+                msg = str(e)
+                if "503" in msg or "429" in msg or "UNAVAILABLE" in msg:
+                    time.sleep(2 * (attempt + 1))
+                    continue
+                break  # басқа қате (мысалы, 404): келесі модельге өту
+    raise last_error
 from google import genai
 
 st.set_page_config(page_title="Unifly", page_icon="🎓", layout="wide")
@@ -80,8 +99,8 @@ if chosen:
 
 Деректер (JSON): {data_text}"""
             with st.spinner("ЖИ ойланып жатыр..."):
-                r = client.models.generate_content(model="gemini-3.8-flash", contents=prompt)
-            st.write(r.text)
+                answer = ask_gemini(client, prompt)
+            st.write(answer)
         except Exception as e:
             st.error(f"ЖИ қатесі: {e}")
 
